@@ -11,6 +11,8 @@ account recoverable if data is repaired.
 
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy import select
 
 from ..extensions import db
@@ -22,12 +24,17 @@ from ..models.constants import (
 )
 
 
+def _user_id(user) -> uuid.UUID | None:
+    return getattr(user, "id", None) if user is not None else None
+
+
 def active_membership(user: User | None, space: Space | None) -> Membership | None:
-    if user is None or space is None:
+    user_id = _user_id(user)
+    if user_id is None or space is None:
         return None
     return db.session.scalar(
         select(Membership).where(
-            Membership.user_id == user.id,
+            Membership.user_id == user_id,
             Membership.space_id == space.id,
             Membership.status == MEMBERSHIP_ACTIVE,
         )
@@ -36,9 +43,10 @@ def active_membership(user: User | None, space: Space | None) -> Membership | No
 
 def role_in_space(user: User | None, space: Space | None) -> str | None:
     """Return the user's effective role in a Space, or ``None``."""
-    if user is None or space is None:
+    user_id = _user_id(user)
+    if user_id is None or space is None:
         return None
-    if space.owner_id == user.id:
+    if space.owner_id == user_id:
         return ROLE_OWNER
     membership = active_membership(user, space)
     return membership.role if membership else None
@@ -68,7 +76,7 @@ def can_view_space(user: User | None, space: Space | None) -> bool:
 
 def can_request_to_join(user: User | None, space: Space | None) -> bool:
     """A non-member may request to join a live, public Space."""
-    if user is None or not can_discover_space(user, space):
+    if _user_id(user) is None or not can_discover_space(user, space):
         return False
     return role_in_space(user, space) is None
 
@@ -93,7 +101,7 @@ def can_share_agent_output(user: User | None, space: Space | None) -> bool:
 
 def can_edit_assignment(user: User | None, assignment) -> bool:
     """Managers and the assignment creator may edit an assignment."""
-    if user is None or assignment is None:
+    if _user_id(user) is None or assignment is None:
         return False
     space = assignment.space
     if not _space_is_live(space) or space.is_archived or assignment.deleted_at is not None:
@@ -101,7 +109,7 @@ def can_edit_assignment(user: User | None, assignment) -> bool:
     role = role_in_space(user, space)
     if role is None:
         return False
-    return role in MANAGER_ROLES or assignment.created_by == user.id
+    return role in MANAGER_ROLES or assignment.created_by == _user_id(user)
 
 
 def can_view_assignment(user: User | None, assignment) -> bool:

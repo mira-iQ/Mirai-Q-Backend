@@ -28,7 +28,7 @@ from ..utils.pagination import paginate
 
 def serialize_space(space: Space, user: User | None = None) -> dict:
     data = space_schema.dump(space)
-    data["role"] = role_in_space(user, space) if user is not None else None
+    data["role"] = role_in_space(user, space) if getattr(user, "id", None) else None
     return data
 
 

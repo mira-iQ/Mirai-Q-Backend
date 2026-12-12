@@ -15,10 +15,12 @@ def register_blueprints(app: Flask) -> None:
 
     from .auth import bp as auth_bp
     from .health import bp as health_bp
+    from .spaces import bp as spaces_bp
     from .users import bp as users_bp
 
     api_v1.register_blueprint(health_bp, url_prefix="/health")
     api_v1.register_blueprint(auth_bp, url_prefix="/auth")
     api_v1.register_blueprint(users_bp)
+    api_v1.register_blueprint(spaces_bp)
 
     app.register_blueprint(api_v1)
