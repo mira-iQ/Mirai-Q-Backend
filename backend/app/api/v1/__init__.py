@@ -13,12 +13,14 @@ from flask import Blueprint, Flask
 def register_blueprints(app: Flask) -> None:
     api_v1 = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 
+    from .assignments import bp as assignments_bp
     from .auth import bp as auth_bp
     from .health import bp as health_bp
     from .join_requests import bp as join_requests_bp
     from .memberships import bp as memberships_bp
     from .resources import bp as resources_bp
     from .spaces import bp as spaces_bp
+    from .study_sessions import bp as study_sessions_bp
     from .users import bp as users_bp
 
     api_v1.register_blueprint(health_bp, url_prefix="/health")
@@ -28,5 +30,7 @@ def register_blueprints(app: Flask) -> None:
     api_v1.register_blueprint(join_requests_bp)
     api_v1.register_blueprint(memberships_bp)
     api_v1.register_blueprint(resources_bp)
+    api_v1.register_blueprint(assignments_bp)
+    api_v1.register_blueprint(study_sessions_bp)
 
     app.register_blueprint(api_v1)
