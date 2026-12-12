@@ -97,8 +97,8 @@ class TestingConfig(Config):
     TESTING = True
     DEBUG = False
 
-    SECRET_KEY = "testing-secret-key"
-    JWT_SECRET_KEY = "testing-jwt-secret-key"
+    SECRET_KEY = "testing-secret-key-not-for-production-0123456789"
+    JWT_SECRET_KEY = "testing-jwt-secret-key-not-for-production-0123456789"
     SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "sqlite://")
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,

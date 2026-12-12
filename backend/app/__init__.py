@@ -49,6 +49,9 @@ def _init_extensions(app: Flask) -> None:
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
+    from .api.v1.auth.jwt_handlers import register_jwt_handlers
+
+    register_jwt_handlers()
     cors.init_app(
         app,
         resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},

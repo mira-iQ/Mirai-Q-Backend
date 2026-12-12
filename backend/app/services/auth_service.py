@@ -6,13 +6,16 @@ concatenation and never trust client-supplied identity or role fields.
 
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy.exc import IntegrityError
 
 from ..errors import AuthenticationRequired, Conflict
 from ..extensions import db
-from ..models import User
+from ..models import User, utcnow
 from ..repositories import UserRepository
 from ..utils.security import hash_password, password_needs_rehash, verify_password
+from . import token_service
 
 # A valid hash used to keep invalid-login timing closer to the success path.
 _DUMMY_PASSWORD_HASH = hash_password("miraiq-dummy-password-not-real")
@@ -75,3 +78,44 @@ def update_profile(user: User, data: dict) -> User:
 
     db.session.commit()
     return user
+
+
+def change_password(user: User, *, current_password: str, new_password: str) -> None:
+    """Change a password, revoking sessions and invalidating issued tokens."""
+    if not verify_password(user.password_hash, current_password):
+        raise AuthenticationRequired("Current password is incorrect")
+    if verify_password(user.password_hash, new_password):
+        raise Conflict("New password must differ from the current password")
+
+    user.password_hash = hash_password(new_password)
+    user.token_version += 1
+    token_service.revoke_all_refresh_tokens(user)
+    db.session.commit()
+
+
+def delete_account(user: User, *, password: str | None = None) -> None:
+    """Soft-delete an account after re-authentication.
+
+    Owners must transfer or delete their Spaces first so shared content is not
+    orphaned. Identifiers are anonymized so the email/username can be reused and
+    personal data is no longer stored.
+    """
+    if user.password_hash and not verify_password(user.password_hash, password or ""):
+        raise AuthenticationRequired("Re-authentication is required")
+
+    if UserRepository.owned_space_count(user.id) > 0:
+        raise Conflict("Transfer or delete owned Spaces before deleting your account")
+
+    token_service.revoke_all_refresh_tokens(user)
+
+    suffix = uuid.uuid4().hex[:12]
+    user.deleted_at = utcnow()
+    user.is_active = False
+    user.token_version += 1
+    user.email = f"deleted+{suffix}@invalid.local"
+    user.username = f"deleted_{suffix}"
+    user.avatar_url = None
+    user.password_hash = None
+    user.oauth_provider = None
+    user.oauth_subject = None
+    db.session.commit()
