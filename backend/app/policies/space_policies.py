@@ -114,3 +114,40 @@ def can_edit_assignment(user: User | None, assignment) -> bool:
 
 def can_view_assignment(user: User | None, assignment) -> bool:
     return assignment is not None and can_view_space(user, assignment.space)
+
+
+def can_create_assignment(user: User | None, space: Space | None) -> bool:
+    if not _space_is_live(space) or space.is_archived:
+        return False
+    return role_in_space(user, space) is not None
+
+
+def can_submit_assignment(user: User | None, assignment) -> bool:
+    """Any current member may submit (submissions are append-only)."""
+    if _user_id(user) is None or assignment is None:
+        return False
+    space = assignment.space
+    if not _space_is_live(space) or space.is_archived or assignment.deleted_at is not None:
+        return False
+    return role_in_space(user, space) is not None
+
+
+def can_create_study_session(user: User | None, space: Space | None) -> bool:
+    if not _space_is_live(space) or space.is_archived:
+        return False
+    return role_in_space(user, space) is not None
+
+
+def can_edit_study_session(user: User | None, session) -> bool:
+    """Managers and the session creator may edit a study session."""
+    if _user_id(user) is None or session is None:
+        return False
+    if getattr(session, "deleted_at", None) is not None:
+        return False
+    space = session.space
+    if not _space_is_live(space) or space.is_archived:
+        return False
+    role = role_in_space(user, space)
+    if role is None:
+        return False
+    return role in MANAGER_ROLES or session.created_by == _user_id(user)
