@@ -75,14 +75,12 @@ def rotate_refresh_token(
         raise AuthenticationRequired("Refresh token is not recognized")
 
     if record.token_hash != sha256_hex(raw_refresh or ""):
-        revoke_all_refresh_tokens(user)
-        db.session.commit()
+        _revoke_everything(user)
         raise AuthenticationRequired("Refresh token is invalid")
 
     if record.revoked_at is not None:
         # Reuse of a rotated token: assume compromise and revoke everything.
-        revoke_all_refresh_tokens(user)
-        db.session.commit()
+        _revoke_everything(user)
         raise AuthenticationRequired("Refresh token has already been used")
 
     if ensure_utc(record.expires_at) <= utcnow():
@@ -94,6 +92,13 @@ def rotate_refresh_token(
     record.replaced_by_jti = refresh_claims["jti"]
     db.session.commit()
     return _payload(access, refresh, access_claims)
+
+
+def _revoke_everything(user: User) -> None:
+    """Invalidate all sessions and currently issued access tokens."""
+    user.token_version += 1
+    revoke_all_refresh_tokens(user)
+    db.session.commit()
 
 
 def revoke_all_refresh_tokens(user: User) -> None:
@@ -114,8 +119,9 @@ def revoke_refresh_token(user: User, jti: str) -> bool:
     )
     if record is None:
         return False
-    if record.revoked_at is None:
-        record.revoked_at = utcnow()
+    if record.revoked_at is not None:
+        return False
+    record.revoked_at = utcnow()
     return True
 
 

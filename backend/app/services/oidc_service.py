@@ -127,6 +127,7 @@ def login_with_google(raw_token: str) -> User:
             )
             db.session.add(user)
 
+    db.session.flush()
     if not user.is_active or user.deleted_at is not None:
         raise AuthenticationRequired("Account is not available")
 
