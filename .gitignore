@@ -32,7 +32,7 @@ backend/uploads/
 # Model artifacts (never commit multi-GB weights)
 *.gguf
 *.partial
-models/
+/models/
 backend/model-store/
 
 # Tooling caches
