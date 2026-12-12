@@ -20,6 +20,19 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def ensure_utc(value: datetime | None) -> datetime | None:
+    """Return an aware UTC datetime.
+
+    SQLite discards timezone information, so values read back are naive. This
+    helper re-attaches UTC consistently before comparisons or serialization.
+    """
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 class GUID(TypeDecorator):
     """Platform-independent UUID column.
 

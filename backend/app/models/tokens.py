@@ -16,7 +16,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
-from .base import GUID, TimestampMixin, UUIDMixin, utcnow
+from .base import GUID, TimestampMixin, UUIDMixin, ensure_utc, utcnow
 
 
 class RefreshToken(db.Model, UUIDMixin, TimestampMixin):
@@ -37,7 +37,7 @@ class RefreshToken(db.Model, UUIDMixin, TimestampMixin):
     __table_args__ = (Index("ix_refresh_tokens_user_active", "user_id", "revoked_at"),)
 
     def is_active(self) -> bool:
-        return self.revoked_at is None and self.expires_at > utcnow()
+        return self.revoked_at is None and ensure_utc(self.expires_at) > utcnow()
 
 
 class TokenBlocklist(db.Model):

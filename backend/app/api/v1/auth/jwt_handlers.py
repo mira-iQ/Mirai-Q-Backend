@@ -8,7 +8,7 @@ from flask import jsonify
 from sqlalchemy import select
 
 from ....extensions import db, jwt
-from ....models import RefreshToken, TokenBlocklist, User, utcnow
+from ....models import RefreshToken, TokenBlocklist, User, ensure_utc, utcnow
 
 
 def _error(code: str, message: str):
@@ -41,7 +41,7 @@ def register_jwt_handlers() -> None:
             )
             if record is None:
                 return True
-            return record.revoked_at is not None or record.expires_at <= utcnow()
+            return record.revoked_at is not None or ensure_utc(record.expires_at) <= utcnow()
 
         if jti and db.session.get(TokenBlocklist, jti) is not None:
             return True

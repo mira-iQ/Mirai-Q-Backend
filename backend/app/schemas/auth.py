@@ -53,7 +53,6 @@ class LoginRequestSchema(BaseSchema):
 
 
 class LogoutRequestSchema(BaseSchema):
-    revoke_access = fields.Boolean(load_default=False)
     all_devices = fields.Boolean(load_default=False)
 
 

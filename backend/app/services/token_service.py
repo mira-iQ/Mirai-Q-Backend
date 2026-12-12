@@ -13,18 +13,23 @@ from sqlalchemy import select, update
 
 from ..errors import AuthenticationRequired
 from ..extensions import db
-from ..models import RefreshToken, TokenBlocklist, User, utcnow
+from ..models import RefreshToken, TokenBlocklist, User, ensure_utc, utcnow
 from ..utils.security import sha256_hex
 
 
 def _create_pair(user: User):
-    access = create_access_token(
-        identity=str(user.id), additional_claims={"ver": user.token_version}
-    )
     refresh = create_refresh_token(
         identity=str(user.id), additional_claims={"ver": user.token_version}
     )
-    return access, refresh, decode_token(access), decode_token(refresh)
+    refresh_claims = decode_token(refresh)
+    # Link the access token to its refresh session so logout can revoke exactly
+    # this session instead of every session on the account.
+    access = create_access_token(
+        identity=str(user.id),
+        additional_claims={"ver": user.token_version, "sid": refresh_claims["jti"]},
+    )
+    access_claims = decode_token(access)
+    return access, refresh, access_claims, refresh_claims
 
 
 def _persist_refresh(user: User, refresh: str, refresh_claims: dict, user_agent: str | None):
@@ -80,7 +85,7 @@ def rotate_refresh_token(
         db.session.commit()
         raise AuthenticationRequired("Refresh token has already been used")
 
-    if record.expires_at <= utcnow():
+    if ensure_utc(record.expires_at) <= utcnow():
         raise AuthenticationRequired("Refresh token has expired")
 
     access, refresh, access_claims, refresh_claims = _create_pair(user)

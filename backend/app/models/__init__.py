@@ -13,6 +13,7 @@ from .base import (
     UUIDMixin,
     VersionMixin,
     bump_version,
+    ensure_utc,
     utcnow,
 )
 from .device import Device
@@ -50,5 +51,6 @@ __all__ = [
     "User",
     "VersionMixin",
     "bump_version",
+    "ensure_utc",
     "utcnow",
 ]
