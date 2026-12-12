@@ -1,0 +1,20 @@
+"""Version 1 of the Mirai-Q REST API.
+
+Blueprints are registered on a freshly created parent blueprint for every
+application instance so multiple apps can coexist in tests without duplicate
+registration errors.
+"""
+
+from __future__ import annotations
+
+from flask import Blueprint, Flask
+
+
+def register_blueprints(app: Flask) -> None:
+    api_v1 = Blueprint("api_v1", __name__, url_prefix="/api/v1")
+
+    from .health import bp as health_bp
+
+    api_v1.register_blueprint(health_bp, url_prefix="/health")
+
+    app.register_blueprint(api_v1)
