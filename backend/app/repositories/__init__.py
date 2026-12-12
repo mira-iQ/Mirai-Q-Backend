@@ -5,6 +5,7 @@ from .base import BaseRepository
 from .join_request_repository import JoinRequestRepository
 from .resource_repository import ResourceRepository
 from .space_repository import SpaceRepository
+from .study_session_repository import StudySessionRepository
 from .user_repository import UserRepository
 
 __all__ = [
@@ -13,5 +14,6 @@ __all__ = [
     "JoinRequestRepository",
     "ResourceRepository",
     "SpaceRepository",
+    "StudySessionRepository",
     "UserRepository",
 ]
