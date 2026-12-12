@@ -17,6 +17,7 @@ def register_blueprints(app: Flask) -> None:
     from .health import bp as health_bp
     from .join_requests import bp as join_requests_bp
     from .memberships import bp as memberships_bp
+    from .resources import bp as resources_bp
     from .spaces import bp as spaces_bp
     from .users import bp as users_bp
 
@@ -26,5 +27,6 @@ def register_blueprints(app: Flask) -> None:
     api_v1.register_blueprint(spaces_bp)
     api_v1.register_blueprint(join_requests_bp)
     api_v1.register_blueprint(memberships_bp)
+    api_v1.register_blueprint(resources_bp)
 
     app.register_blueprint(api_v1)
