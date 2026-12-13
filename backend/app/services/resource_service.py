@@ -28,11 +28,13 @@ from ..errors import (
     ValidationFailed,
 )
 from ..extensions import db
-from ..models import Resource, User, utcnow
+from ..models import Resource, User, bump_version, utcnow
+from ..models.constants import CHANGE_CREATE, CHANGE_DELETE
 from ..policies import can_manage_members, can_upload_resource
 from ..repositories import ResourceRepository
 from ..schemas.resource import resource_schema
 from ..utils.pagination import paginate
+from .change_log_service import record_space_change
 from .space_service import get_member_space
 
 ALLOWED_EXTENSIONS = frozenset(
@@ -140,6 +142,16 @@ def upload_resource(user: User, space_id: uuid.UUID, file_storage) -> Resource:
     )
     db.session.add(resource)
     try:
+        db.session.flush()
+        record_space_change(
+            space.id,
+            entity_type="resource",
+            entity_id=resource.id,
+            operation=CHANGE_CREATE,
+            version=resource.version,
+            actor_id=user.id,
+            payload=resource_schema.dump(resource),
+        )
         db.session.commit()
     except IntegrityError as exc:
         db.session.rollback()
@@ -173,4 +185,15 @@ def delete_resource(
         raise Forbidden("You cannot delete this resource")
 
     resource.deleted_at = utcnow()
+    bump_version(resource)
+    db.session.flush()
+    record_space_change(
+        space.id,
+        entity_type="resource",
+        entity_id=resource.id,
+        operation=CHANGE_DELETE,
+        version=resource.version,
+        actor_id=user.id,
+        payload={"id": str(resource.id), "deleted": True},
+    )
     db.session.commit()

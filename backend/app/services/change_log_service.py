@@ -42,6 +42,53 @@ def record_change(
     return entry
 
 
+def record_space_change(
+    space_id,
+    *,
+    entity_type: str,
+    entity_id,
+    operation: str,
+    version: int | None = None,
+    actor_id=None,
+    payload: dict | None = None,
+) -> ChangeLog:
+    return record_change(
+        scope_type=SCOPE_SPACE,
+        scope_id=space_id,
+        space_id=space_id,
+        entity_type=entity_type,
+        entity_id=str(entity_id),
+        operation=operation,
+        version=version,
+        actor_id=actor_id,
+        payload=payload,
+    )
+
+
+def record_user_change(
+    user_id,
+    *,
+    entity_type: str,
+    entity_id,
+    operation: str,
+    version: int | None = None,
+    space_id=None,
+    actor_id=None,
+    payload: dict | None = None,
+) -> ChangeLog:
+    return record_change(
+        scope_type=SCOPE_USER,
+        scope_id=user_id,
+        space_id=space_id,
+        entity_type=entity_type,
+        entity_id=str(entity_id),
+        operation=operation,
+        version=version,
+        actor_id=actor_id,
+        payload=payload,
+    )
+
+
 def serialize_change(entry: ChangeLog) -> dict:
     created_at = ensure_utc(entry.created_at)
     return {

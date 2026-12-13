@@ -17,7 +17,14 @@ from sqlalchemy.exc import IntegrityError
 from ..errors import Conflict, Forbidden, NotFound
 from ..extensions import db
 from ..models import Membership, Space, User, bump_version, ensure_utc, utcnow
-from ..models.constants import MEMBERSHIP_ACTIVE, ROLE_MEMBER, ROLE_OWNER
+from ..models.constants import (
+    CHANGE_CREATE,
+    CHANGE_DELETE,
+    CHANGE_UPDATE,
+    MEMBERSHIP_ACTIVE,
+    ROLE_MEMBER,
+    ROLE_OWNER,
+)
 from ..policies import (
     can_discover_space,
     can_manage_members,
@@ -25,8 +32,9 @@ from ..policies import (
     role_in_space,
 )
 from ..repositories import SpaceRepository
-from ..schemas.space import space_schema
+from ..schemas.space import membership_schema, space_schema
 from ..utils.pagination import paginate
+from .change_log_service import record_space_change
 from ..utils.tokens import generate_invite_token, hash_invite_token
 
 
@@ -55,6 +63,15 @@ def create_space(
             role=ROLE_OWNER,
             status=MEMBERSHIP_ACTIVE,
         )
+    )
+    record_space_change(
+        space.id,
+        entity_type="space",
+        entity_id=space.id,
+        operation=CHANGE_CREATE,
+        version=space.version,
+        actor_id=owner.id,
+        payload=space_schema.dump(space),
     )
     try:
         db.session.commit()
@@ -99,6 +116,15 @@ def update_space(user: User, space_id: uuid.UUID, data: dict) -> Space:
         if field in data:
             setattr(space, field, data[field])
     bump_version(space)
+    record_space_change(
+        space.id,
+        entity_type="space",
+        entity_id=space.id,
+        operation=CHANGE_UPDATE,
+        version=space.version,
+        actor_id=user.id,
+        payload=space_schema.dump(space),
+    )
     db.session.commit()
     return space
 
@@ -109,6 +135,15 @@ def archive_space(user: User, space_id: uuid.UUID) -> Space:
         raise Forbidden("You do not have permission to archive this Space")
     space.archived_at = utcnow()
     bump_version(space)
+    record_space_change(
+        space.id,
+        entity_type="space",
+        entity_id=space.id,
+        operation=CHANGE_UPDATE,
+        version=space.version,
+        actor_id=user.id,
+        payload=space_schema.dump(space),
+    )
     db.session.commit()
     return space
 
@@ -119,6 +154,15 @@ def delete_space(user: User, space_id: uuid.UUID) -> None:
         raise Forbidden("Only the owner can delete this Space")
     space.deleted_at = utcnow()
     bump_version(space)
+    record_space_change(
+        space.id,
+        entity_type="space",
+        entity_id=space.id,
+        operation=CHANGE_DELETE,
+        version=space.version,
+        actor_id=user.id,
+        payload={"id": str(space.id), "deleted": True},
+    )
     db.session.commit()
 
 
@@ -171,15 +215,15 @@ def join_by_invite(user: User, raw_token: str) -> Space:
             Membership.user_id == user.id, Membership.space_id == space.id
         )
     )
-    if membership is None:
-        db.session.add(
-            Membership(
-                user_id=user.id,
-                space_id=space.id,
-                role=ROLE_MEMBER,
-                status=MEMBERSHIP_ACTIVE,
-            )
+    created = membership is None
+    if created:
+        membership = Membership(
+            user_id=user.id,
+            space_id=space.id,
+            role=ROLE_MEMBER,
+            status=MEMBERSHIP_ACTIVE,
         )
+        db.session.add(membership)
     elif membership.status != MEMBERSHIP_ACTIVE:
         membership.status = MEMBERSHIP_ACTIVE
         membership.role = ROLE_MEMBER
@@ -187,5 +231,14 @@ def join_by_invite(user: User, raw_token: str) -> Space:
     else:
         return space
 
+    db.session.flush()
+    record_space_change(
+        space.id,
+        entity_type="membership",
+        entity_id=membership.id,
+        operation=CHANGE_CREATE if created else CHANGE_UPDATE,
+        actor_id=user.id,
+        payload=membership_schema.dump(membership),
+    )
     db.session.commit()
     return space

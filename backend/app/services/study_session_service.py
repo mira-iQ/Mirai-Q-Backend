@@ -7,9 +7,12 @@ import uuid
 from ..errors import Forbidden, NotFound, ValidationFailed
 from ..extensions import db
 from ..models import StudySession, User, bump_version, ensure_utc, utcnow
+from ..models.constants import CHANGE_CREATE, CHANGE_DELETE, CHANGE_UPDATE
 from ..policies import can_create_study_session, can_edit_study_session, can_view_space
 from ..repositories import StudySessionRepository
+from ..schemas.study_session import study_session_schema
 from ..utils.pagination import paginate
+from .change_log_service import record_space_change
 from .space_service import get_member_space
 
 
@@ -48,6 +51,17 @@ def create_session(user: User, space_id: uuid.UUID, data: dict) -> StudySession:
         ends_at=data.get("ends_at"),
     )
     db.session.add(session)
+    db.session.flush()
+    entity = study_session_schema.dump(session)
+    record_space_change(
+        space.id,
+        entity_type="study_session",
+        entity_id=session.id,
+        operation=CHANGE_CREATE,
+        version=session.version,
+        actor_id=user.id,
+        payload=entity,
+    )
     db.session.commit()
     return session
 
@@ -62,6 +76,17 @@ def update_session(user: User, session_id: uuid.UUID, data: dict) -> StudySessio
         if field in data:
             setattr(session, field, data[field])
     bump_version(session)
+    db.session.flush()
+    entity = study_session_schema.dump(session)
+    record_space_change(
+        session.space_id,
+        entity_type="study_session",
+        entity_id=session.id,
+        operation=CHANGE_UPDATE,
+        version=session.version,
+        actor_id=user.id,
+        payload=entity,
+    )
     db.session.commit()
     return session
 
@@ -72,4 +97,14 @@ def delete_session(user: User, session_id: uuid.UUID) -> None:
         raise Forbidden("You cannot delete this study session")
     session.deleted_at = utcnow()
     bump_version(session)
+    db.session.flush()
+    record_space_change(
+        session.space_id,
+        entity_type="study_session",
+        entity_id=session.id,
+        operation=CHANGE_DELETE,
+        version=session.version,
+        actor_id=user.id,
+        payload={"id": str(session.id), "deleted": True},
+    )
     db.session.commit()

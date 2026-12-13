@@ -15,6 +15,8 @@ from ..errors import Conflict, Forbidden, NotFound
 from ..extensions import db
 from ..models import Membership, Space, User, bump_version
 from ..models.constants import (
+    CHANGE_DELETE,
+    CHANGE_UPDATE,
     MEMBERSHIP_ACTIVE,
     MEMBERSHIP_LEFT,
     MEMBERSHIP_REMOVED,
@@ -23,6 +25,8 @@ from ..models.constants import (
     ROLE_OWNER,
 )
 from ..policies import active_membership, can_manage_members, role_in_space
+from ..schemas.space import membership_schema, space_schema
+from .change_log_service import record_space_change, record_user_change
 from .space_service import get_member_space
 
 
@@ -67,6 +71,14 @@ def update_member_role(
         raise Forbidden("Admins cannot modify other admins")
 
     target.role = role
+    record_space_change(
+        space.id,
+        entity_type="membership",
+        entity_id=target.id,
+        operation=CHANGE_UPDATE,
+        actor_id=actor.id,
+        payload=membership_schema.dump(target),
+    )
     db.session.commit()
     return target
 
@@ -87,6 +99,23 @@ def remove_member(
         raise Forbidden("Admins cannot remove other admins")
 
     target.status = MEMBERSHIP_REMOVED
+    record_space_change(
+        space.id,
+        entity_type="membership",
+        entity_id=target.id,
+        operation=CHANGE_DELETE,
+        actor_id=actor.id,
+        payload={"id": str(target.id), "user_id": str(target.user_id), "status": MEMBERSHIP_REMOVED},
+    )
+    record_user_change(
+        target.user_id,
+        entity_type="space",
+        entity_id=space.id,
+        operation=CHANGE_DELETE,
+        space_id=space.id,
+        actor_id=actor.id,
+        payload={"id": str(space.id), "membership_status": MEMBERSHIP_REMOVED},
+    )
     db.session.commit()
     return target
 
@@ -101,6 +130,23 @@ def leave_space(user: User, space_id: uuid.UUID) -> Membership:
         raise NotFound("Space not found")
 
     membership.status = MEMBERSHIP_LEFT
+    record_space_change(
+        space.id,
+        entity_type="membership",
+        entity_id=membership.id,
+        operation=CHANGE_DELETE,
+        actor_id=user.id,
+        payload={"id": str(membership.id), "user_id": str(user.id), "status": MEMBERSHIP_LEFT},
+    )
+    record_user_change(
+        user.id,
+        entity_type="space",
+        entity_id=space.id,
+        operation=CHANGE_DELETE,
+        space_id=space.id,
+        actor_id=user.id,
+        payload={"id": str(space.id), "membership_status": MEMBERSHIP_LEFT},
+    )
     db.session.commit()
     return membership
 
@@ -138,6 +184,24 @@ def transfer_ownership(
     target.role = ROLE_OWNER
     space.owner_id = new_owner.id
     bump_version(space)
+    record_space_change(
+        space.id,
+        entity_type="space",
+        entity_id=space.id,
+        operation=CHANGE_UPDATE,
+        version=space.version,
+        actor_id=actor.id,
+        payload=space_schema.dump(space),
+    )
+    for membership in filter(None, (previous_owner, target)):
+        record_space_change(
+            space.id,
+            entity_type="membership",
+            entity_id=membership.id,
+            operation=CHANGE_UPDATE,
+            actor_id=actor.id,
+            payload=membership_schema.dump(membership),
+        )
     db.session.commit()
     return space
 

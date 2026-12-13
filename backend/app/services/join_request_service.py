@@ -16,6 +16,8 @@ from ..errors import Conflict, NotFound
 from ..extensions import db
 from ..models import JoinRequest, Membership, Space, User, utcnow
 from ..models.constants import (
+    CHANGE_CREATE,
+    CHANGE_UPDATE,
     JOIN_ACCEPTED,
     JOIN_CANCELLED,
     JOIN_PENDING,
@@ -25,7 +27,9 @@ from ..models.constants import (
 )
 from ..policies import can_discover_space, can_manage_members, role_in_space
 from ..repositories import JoinRequestRepository, SpaceRepository
+from ..schemas.space import membership_schema
 from ..utils.pagination import paginate
+from .change_log_service import record_space_change
 
 
 def create_request(user: User, space_id: uuid.UUID) -> tuple[JoinRequest, bool]:
@@ -91,20 +95,29 @@ def decide_request(user: User, request_id: uuid.UUID, decision: str) -> JoinRequ
                 Membership.space_id == request.space_id,
             )
         )
-        if membership is None:
-            db.session.add(
-                Membership(
-                    user_id=request.user_id,
-                    space_id=request.space_id,
-                    role=ROLE_MEMBER,
-                    status=MEMBERSHIP_ACTIVE,
-                )
+        membership_created = membership is None
+        if membership_created:
+            membership = Membership(
+                user_id=request.user_id,
+                space_id=request.space_id,
+                role=ROLE_MEMBER,
+                status=MEMBERSHIP_ACTIVE,
             )
+            db.session.add(membership)
         elif membership.status != MEMBERSHIP_ACTIVE:
             membership.status = MEMBERSHIP_ACTIVE
             membership.role = ROLE_MEMBER
             membership.joined_at = utcnow()
         request.status = JOIN_ACCEPTED
+        db.session.flush()
+        record_space_change(
+            space.id,
+            entity_type="membership",
+            entity_id=membership.id,
+            operation=CHANGE_CREATE if membership_created else CHANGE_UPDATE,
+            actor_id=user.id,
+            payload=membership_schema.dump(membership),
+        )
     else:
         request.status = JOIN_REJECTED
 

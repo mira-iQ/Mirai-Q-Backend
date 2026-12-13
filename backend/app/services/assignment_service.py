@@ -7,6 +7,7 @@ import uuid
 from ..errors import Forbidden, NotFound
 from ..extensions import db
 from ..models import Assignment, AssignmentSubmission, User, bump_version, utcnow
+from ..models.constants import CHANGE_CREATE, CHANGE_DELETE, CHANGE_UPDATE
 from ..policies import (
     can_create_assignment,
     can_edit_assignment,
@@ -15,7 +16,9 @@ from ..policies import (
     can_view_assignment,
 )
 from ..repositories import AssignmentRepository
+from ..schemas.assignment import assignment_schema, submission_schema
 from ..utils.pagination import paginate
+from .change_log_service import record_space_change, record_user_change
 from .space_service import get_member_space
 
 
@@ -44,6 +47,17 @@ def create_assignment(user: User, space_id: uuid.UUID, data: dict) -> Assignment
         due_at=data.get("due_at"),
     )
     db.session.add(assignment)
+    db.session.flush()
+    entity = assignment_schema.dump(assignment)
+    record_space_change(
+        space.id,
+        entity_type="assignment",
+        entity_id=assignment.id,
+        operation=CHANGE_CREATE,
+        version=assignment.version,
+        actor_id=user.id,
+        payload=entity,
+    )
     db.session.commit()
     return assignment
 
@@ -59,6 +73,17 @@ def update_assignment(
         if field in data:
             setattr(assignment, field, data[field])
     bump_version(assignment)
+    db.session.flush()
+    entity = assignment_schema.dump(assignment)
+    record_space_change(
+        assignment.space_id,
+        entity_type="assignment",
+        entity_id=assignment.id,
+        operation=CHANGE_UPDATE,
+        version=assignment.version,
+        actor_id=user.id,
+        payload=entity,
+    )
     db.session.commit()
     return assignment
 
@@ -69,6 +94,16 @@ def delete_assignment(user: User, assignment_id: uuid.UUID) -> None:
         raise Forbidden("You cannot delete this assignment")
     assignment.deleted_at = utcnow()
     bump_version(assignment)
+    db.session.flush()
+    record_space_change(
+        assignment.space_id,
+        entity_type="assignment",
+        entity_id=assignment.id,
+        operation=CHANGE_DELETE,
+        version=assignment.version,
+        actor_id=user.id,
+        payload={"id": str(assignment.id), "deleted": True},
+    )
     db.session.commit()
 
 
@@ -83,6 +118,17 @@ def submit_assignment(
         assignment_id=assignment.id, user_id=user.id, answer=answer
     )
     db.session.add(submission)
+    db.session.flush()
+    entity = submission_schema.dump(submission)
+    record_user_change(
+        user.id,
+        entity_type="submission",
+        entity_id=submission.id,
+        operation=CHANGE_CREATE,
+        space_id=assignment.space_id,
+        actor_id=user.id,
+        payload=entity,
+    )
     db.session.commit()
     return submission
 

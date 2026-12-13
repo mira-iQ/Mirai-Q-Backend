@@ -13,9 +13,12 @@ from sqlalchemy.exc import IntegrityError
 from ..errors import Conflict, Forbidden
 from ..extensions import db
 from ..models import SharedAgentRun, User
+from ..models.constants import CHANGE_CREATE
 from ..policies import can_share_agent_output
 from ..repositories import SharedRunRepository
+from ..schemas.shared_run import shared_run_schema
 from ..utils.pagination import paginate
+from .change_log_service import record_space_change
 from .space_service import get_member_space
 
 
@@ -47,6 +50,15 @@ def share_run(
     )
     db.session.add(run)
     try:
+        db.session.flush()
+        record_space_change(
+            space.id,
+            entity_type="shared_agent_run",
+            entity_id=run.id,
+            operation=CHANGE_CREATE,
+            actor_id=user.id,
+            payload=shared_run_schema.dump(run),
+        )
         db.session.commit()
     except IntegrityError as exc:
         db.session.rollback()
