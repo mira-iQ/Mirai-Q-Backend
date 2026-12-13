@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-miraiq}
+      POSTGRES_USER: ${POSTGRES_USER:-miraiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-miraiq} -d ${POSTGRES_DB:-miraiq}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      FLASK_ENV: production
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY to a long random value}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY to a separate long random value}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-miraiq}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-miraiq}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      RATELIMIT_STORAGE_URI: redis://redis:6379/0
+      RATELIMIT_ENABLED: "true"
+      UPLOAD_DIR: /data/uploads
+      RESOURCE_MAX_BYTES: ${RESOURCE_MAX_BYTES:-26214400}
+      MAX_CONTENT_LENGTH: ${MAX_CONTENT_LENGTH:-33554432}
+      SYNC_MAX_BATCH_OPERATIONS: ${SYNC_MAX_BATCH_OPERATIONS:-100}
+      SYNC_MAX_PAYLOAD_BYTES: ${SYNC_MAX_PAYLOAD_BYTES:-262144}
+      MODEL_CATALOG_PATH: /app/model-catalog/catalog.json
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
+    volumes:
+      - uploads:/data/uploads
+      - ./backend/model-catalog:/app/model-catalog:ro
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  uploads:
