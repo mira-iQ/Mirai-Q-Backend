@@ -7,6 +7,7 @@ has a database uniqueness constraint as a second line of defense.
 
 from __future__ import annotations
 
+import logging
 import uuid
 
 from sqlalchemy import select
@@ -23,12 +24,14 @@ from ..models.constants import (
     JOIN_PENDING,
     JOIN_REJECTED,
     MEMBERSHIP_ACTIVE,
+    NOTIFICATION_JOIN_REQUEST,
     ROLE_MEMBER,
 )
 from ..policies import can_discover_space, can_manage_members, role_in_space
 from ..repositories import JoinRequestRepository, SpaceRepository
 from ..schemas.space import membership_schema
 from ..utils.pagination import paginate
+from . import notification_service
 from .change_log_service import record_space_change
 
 
@@ -47,6 +50,22 @@ def create_request(user: User, space_id: uuid.UUID) -> tuple[JoinRequest, bool]:
     request = JoinRequest(user_id=user.id, space_id=space.id, status=JOIN_PENDING)
     db.session.add(request)
     db.session.commit()
+
+    try:
+        notification_service.notify_space_managers(
+            space,
+            NOTIFICATION_JOIN_REQUEST,
+            payload={
+                "join_request_id": str(request.id),
+                "space_id": str(space.id),
+                "space_name": space.name,
+                "username": user.username,
+            },
+            exclude_user_id=user.id,
+        )
+    except Exception:  # pragma: no cover - notifications must not break requests
+        logger.warning("could not enqueue join request notification", exc_info=True)
+
     return request, True
 
 
@@ -129,5 +148,19 @@ def decide_request(user: User, request_id: uuid.UUID, decision: str) -> JoinRequ
         if current is not None and current.status == JOIN_ACCEPTED:
             return current
         raise Conflict("The request could not be processed") from exc
+
+    try:
+        notification_service.notify_user(
+            request.user_id,
+            NOTIFICATION_JOIN_REQUEST,
+            space_id=space.id,
+            payload={
+                "join_request_id": str(request.id),
+                "space_id": str(space.id),
+                "status": request.status,
+            },
+        )
+    except Exception:  # pragma: no cover - notifications must not break decisions
+        logger.warning("could not enqueue join decision notification", exc_info=True)
 
     return request
