@@ -11,7 +11,7 @@ that dependency, and tests, may provide a callable at
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from flask import current_app
 from sqlalchemy import select
@@ -68,7 +68,7 @@ def _validate_claims(claims: dict) -> dict:
     exp = claims.get("exp")
     if not isinstance(exp, (int, float)):
         raise AuthenticationRequired("Google token has no expiry")
-    if datetime.fromtimestamp(exp, tz=timezone.utc) <= datetime.now(timezone.utc):
+    if datetime.fromtimestamp(exp, tz=UTC) <= datetime.now(UTC):
         raise AuthenticationRequired("Google token has expired")
 
     email = claims.get("email")

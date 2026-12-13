@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import current_user, get_jwt, jwt_required
@@ -77,7 +77,7 @@ def logout():
 
     exp = claims.get("exp")
     expires_at = (
-        datetime.fromtimestamp(exp, tz=timezone.utc) if isinstance(exp, (int, float)) else utcnow()
+        datetime.fromtimestamp(exp, tz=UTC) if isinstance(exp, (int, float)) else utcnow()
     )
     token_service.blocklist_access_token(claims.get("jti"), current_user.id, expires_at)
     db.session.commit()

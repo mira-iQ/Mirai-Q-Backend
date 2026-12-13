@@ -8,7 +8,7 @@ model code working on SQLite (development, offline unit tests) and PostgreSQL
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import CHAR, DateTime, Integer, TypeDecorator
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
@@ -17,7 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 def utcnow() -> datetime:
     """Return an aware UTC timestamp."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def ensure_utc(value: datetime | None) -> datetime | None:
@@ -29,8 +29,8 @@ def ensure_utc(value: datetime | None) -> datetime | None:
     if value is None:
         return None
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 class GUID(TypeDecorator):

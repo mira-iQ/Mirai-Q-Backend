@@ -23,8 +23,8 @@ from ..models import (
     utcnow,
 )
 from ..models.constants import (
-    MEMBERSHIP_ACTIVE,
     MANAGER_ROLES,
+    MEMBERSHIP_ACTIVE,
     NOTIFICATION_CATEGORIES,
 )
 from ..repositories import NotificationRepository

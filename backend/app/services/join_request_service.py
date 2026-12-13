@@ -34,6 +34,8 @@ from ..utils.pagination import paginate
 from . import notification_service
 from .change_log_service import record_space_change
 
+logger = logging.getLogger(__name__)
+
 
 def create_request(user: User, space_id: uuid.UUID) -> tuple[JoinRequest, bool]:
     space = SpaceRepository.get_active(space_id)

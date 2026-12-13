@@ -34,8 +34,8 @@ from ..policies import (
 from ..repositories import SpaceRepository
 from ..schemas.space import membership_schema, space_schema
 from ..utils.pagination import paginate
-from .change_log_service import record_space_change
 from ..utils.tokens import generate_invite_token, hash_invite_token
+from .change_log_service import record_space_change
 
 
 def serialize_space(space: Space, user: User | None = None) -> dict:

@@ -105,7 +105,11 @@ def remove_member(
         entity_id=target.id,
         operation=CHANGE_DELETE,
         actor_id=actor.id,
-        payload={"id": str(target.id), "user_id": str(target.user_id), "status": MEMBERSHIP_REMOVED},
+        payload={
+            "id": str(target.id),
+            "user_id": str(target.user_id),
+            "status": MEMBERSHIP_REMOVED,
+        },
     )
     record_user_change(
         target.user_id,

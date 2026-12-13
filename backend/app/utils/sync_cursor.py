@@ -30,7 +30,7 @@ def _signature(message: str) -> str:
 
 def encode_cursor(user_id, sequence: int) -> str:
     message = f"{user_id}:{int(sequence)}"
-    raw = f"{message}:{_signature(message)}".encode("utf-8")
+    raw = f"{message}:{_signature(message)}".encode()
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 

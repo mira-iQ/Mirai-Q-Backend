@@ -7,7 +7,7 @@ raising :class:`SyncConflict` or :class:`SyncRejected` aborts the operation.
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 HANDLERS: dict[str, Callable] = {}
 

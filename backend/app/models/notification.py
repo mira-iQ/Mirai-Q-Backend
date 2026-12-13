@@ -24,7 +24,9 @@ class Notification(db.Model, UUIDMixin, TimestampMixin, VersionMixin):
         GUID(), ForeignKey("spaces.id", ondelete="CASCADE"), index=True, nullable=True
     )
     type: Mapped[str] = mapped_column(String(50), nullable=False)
-    payload: Mapped[dict] = mapped_column(JSON, default=DEFAULT_NOTIFICATION_PAYLOAD, nullable=False)
+    payload: Mapped[dict] = mapped_column(
+        JSON, default=DEFAULT_NOTIFICATION_PAYLOAD, nullable=False
+    )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user = relationship("User")

@@ -6,7 +6,7 @@ as possible theft and revokes every active refresh token for that user.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from flask_jwt_extended import create_access_token, create_refresh_token, decode_token, get_jwt
 from sqlalchemy import select, update
@@ -37,7 +37,7 @@ def _persist_refresh(user: User, refresh: str, refresh_claims: dict, user_agent:
         user_id=user.id,
         jti=refresh_claims["jti"],
         token_hash=sha256_hex(refresh),
-        expires_at=datetime.fromtimestamp(refresh_claims["exp"], tz=timezone.utc),
+        expires_at=datetime.fromtimestamp(refresh_claims["exp"], tz=UTC),
         user_agent=(user_agent or "")[:255] or None,
     )
     db.session.add(record)
@@ -45,7 +45,7 @@ def _persist_refresh(user: User, refresh: str, refresh_claims: dict, user_agent:
 
 
 def _payload(access: str, refresh: str, access_claims: dict) -> dict:
-    now = int(datetime.now(timezone.utc).timestamp())
+    now = int(datetime.now(UTC).timestamp())
     return {
         "access_token": access,
         "refresh_token": refresh,

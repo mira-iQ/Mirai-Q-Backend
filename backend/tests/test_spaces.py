@@ -211,7 +211,8 @@ def test_expired_and_revoked_invites_are_rejected(client, make_user, app):
     assert client.delete(
         f"/api/v1/spaces/{space['id']}/invite", headers=alice["headers"]
     ).status_code == 200
-    assert _join(client, bob["headers"], _invite(client, alice["headers"], space["id"])).status_code == 200
+    token = _invite(client, alice["headers"], space["id"])
+    assert _join(client, bob["headers"], token).status_code == 200
 
 
 def test_join_requests_require_public_space_and_are_idempotent(

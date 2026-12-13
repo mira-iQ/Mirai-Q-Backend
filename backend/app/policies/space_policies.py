@@ -18,8 +18,8 @@ from sqlalchemy import select
 from ..extensions import db
 from ..models import Membership, Space, User
 from ..models.constants import (
-    MEMBERSHIP_ACTIVE,
     MANAGER_ROLES,
+    MEMBERSHIP_ACTIVE,
     ROLE_OWNER,
 )
 

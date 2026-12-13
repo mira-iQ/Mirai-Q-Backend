@@ -53,9 +53,10 @@ def mark_notification_read(notification_id: uuid.UUID):
 @bp.get("/notifications/preferences")
 @jwt_required()
 def get_preferences():
-    return jsonify(
-        {"preferences": preferences_schema.dump(notification_service.list_preferences(current_user))}
+    preferences = preferences_schema.dump(
+        notification_service.list_preferences(current_user)
     )
+    return jsonify({"preferences": preferences})
 
 
 @bp.patch("/notifications/preferences")
